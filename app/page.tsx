@@ -12,12 +12,40 @@ type Message = {
 
 type GameState = 'intro' | 'playing' | 'failed' | 'success' | 'free';
 
+const CHOICE_LABELS: Record<number, Record<string, string>> = {
+  1: {
+    A: '네, 누구나요! / ¡Sí, cualquiera!',
+    B: '성도만 가능해요 / Solo miembros',
+    C: '잘 모르겠어요 / No sé'
+  },
+  2: {
+    A: '네, 창세기부터요! / ¡Desde Génesis!',
+    B: '유료도 있어요 / También hay pago',
+    C: '내용은 별로요 / El contenido no importa'
+  },
+  3: {
+    A: '하나님이 사랑하세요! / ¡Dios te ama!',
+    B: '사람마다 달라요 / Depende de cada uno',
+    C: '취미를 찾아보세요 / Busca un hobby'
+  },
+  4: {
+    A: '예수님 십자가와 영생 약속! / ¡Cruz y promesa de vida eterna!',
+    B: '좋은 이야기예요 / Es una buena historia',
+    C: '설명하기 어려워요 / Es difícil explicar'
+  },
+  5: {
+    A: '줌 링크 보내드릴게요! / ¡Te envío el link!',
+    B: '나중에 보낼게요 / Te lo mando después',
+    C: '링크가 없어요 / No tengo el link'
+  }
+};
+
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [currentStage, setCurrentStage] = useState(1);
   const [gameState, setGameState] = useState<GameState>('intro');
   const [isLoading, setIsLoading] = useState(false);
-  const [conversationHistory, setConversationHistory] = useState<{role: string; text: string}[]>([]);
+  const [conversationHistory, setConversationHistory] = useState<{ role: string; text: string }[]>([]);
   const [freeInput, setFreeInput] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -25,7 +53,8 @@ export default function Home() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  const getTime = () => new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+  const getTime = () =>
+    new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
 
   const addMessage = (sender: Message['sender'], text: string) => {
     const id = Date.now().toString() + Math.random();
@@ -48,7 +77,7 @@ export default function Home() {
   const handleChoice = (choice: 'A' | 'B' | 'C') => {
     if (isLoading) return;
     const stage = STAGES[currentStage - 1];
-    const choiceText = stage.choices[choice];
+    const choiceText = CHOICE_LABELS[currentStage][choice];
 
     addMessage('user', choiceText);
 
@@ -60,28 +89,26 @@ export default function Home() {
       return;
     }
 
-    // A 선택 → 고정 Carlos 답변
+    // A 선택 → 고정 Carlos 답변 (1개만)
     setTimeout(() => {
-      const carlosReply = stage.fallbackResponse.A;
-      addMessage('carlos', carlosReply);
-      const updatedHistory = [
-        ...conversationHistory,
-        { role: 'user', text: choiceText },
-        { role: 'carlos', text: carlosReply }
-      ];
-      setConversationHistory(updatedHistory);
-
       if (currentStage >= 5) {
-        setTimeout(() => {
-          addMessage('carlos', ENDING_MESSAGE);
-          setGameState('success');
-        }, 700);
+        addMessage('carlos', ENDING_MESSAGE);
+        setConversationHistory(prev => [
+          ...prev,
+          { role: 'user', text: choiceText },
+          { role: 'carlos', text: ENDING_MESSAGE }
+        ]);
+        setGameState('success');
       } else {
+        const carlosReply = stage.fallbackResponse.A;
+        addMessage('carlos', carlosReply);
         const nextStage = currentStage + 1;
         setCurrentStage(nextStage);
-        setTimeout(() => {
-          addMessage('carlos', STAGES[nextStage - 1].carlos);
-        }, 700);
+        setConversationHistory(prev => [
+          ...prev,
+          { role: 'user', text: choiceText },
+          { role: 'carlos', text: carlosReply }
+        ]);
       }
     }, 700);
   };
@@ -102,7 +129,9 @@ export default function Home() {
         body: JSON.stringify({ messages: newHistory })
       });
       const data = await res.json();
-      const reply = data.text || '죄송해요, 잠시 후 다시 시도해주세요. / Lo siento, inténtalo de nuevo.';
+      const reply =
+        data.text ||
+        '죄송해요, 잠시 후 다시 시도해주세요. / Lo siento, inténtalo de nuevo.';
       addMessage('carlos', reply);
       setConversationHistory([...newHistory, { role: 'carlos', text: reply }]);
     } catch {
@@ -112,15 +141,6 @@ export default function Home() {
   };
 
   const currentStageData = STAGES[currentStage - 1];
-
-  // 선택지 레이블 (한국어/스페인어 짧게)
-  const CHOICE_LABELS: Record<number, Record<string, string>> = {
-    1: { A: '네, 누구나요! / ¡Sí, cualquiera!', B: '신자만 가능해요 / Solo creyentes', C: '잘 모르겠어요 / No sé' },
-    2: { A: '네, 창세기부터요! / ¡Sí, desde Génesis!', B: '유료도 있어요 / También hay pago', C: '내용은 별로요 / El contenido no importa' },
-    3: { A: '하나님 말씀이 평안을 줘요 / La Palabra da paz', B: '사람마다 달라요 / Depende de cada uno', C: '취미를 찾아보세요 / Busca un hobby' },
-    4: { A: '예수님이 우리 죄를 위해! / ¡Jesús murió por nosotros!', B: '좋은 이야기예요 / Es una buena historia', C: '설명하기 어려워요 / Es difícil explicar' },
-    5: { A: '줌 링크 보내드릴게요! / ¡Te envío el link!', B: '나중에 보낼게요 / Te lo mando después', C: '링크가 없어요 / No tengo el link' },
-  };
 
   return (
     <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
@@ -147,7 +167,7 @@ export default function Home() {
         {/* 단계 표시 */}
         {gameState === 'playing' && (
           <div className="bg-green-50 px-4 py-2 flex justify-center gap-2 items-center">
-            {STAGES.map((s) => (
+            {STAGES.map(s => (
               <div key={s.id} className={`w-8 h-2 rounded-full transition-all ${
                 s.id < currentStage ? 'bg-[#07C160]' :
                 s.id === currentStage ? 'bg-green-400' : 'bg-gray-200'
@@ -177,13 +197,14 @@ export default function Home() {
               <div className="bg-white rounded-2xl p-4 text-left text-sm text-gray-600 shadow-sm w-full max-w-xs">
                 <div className="font-bold text-gray-800 mb-2">📋 진행 방법</div>
                 <div className="space-y-1.5">
-                  <div>• Carlos가 인스타 광고 보고 DM 보내왔어요</div>
+                  <div>• Carlos가 인스타 광고 보고 DM을 보내왔어요</div>
                   <div>• <span className="text-green-600 font-bold">A</span> = 올바른 전도 답변 → 다음 단계</div>
                   <div>• <span className="text-red-500 font-bold">B/C</span> = 잘못된 답변 → 처음부터</div>
                   <div>• 5단계 완료 후 AI와 자유 대화 가능!</div>
                 </div>
               </div>
-              <button onClick={startGame}
+              <button
+                onClick={startGame}
                 className="bg-[#07C160] text-white px-8 py-3 rounded-full font-bold text-base shadow-lg active:scale-95 transition-transform">
                 시뮬레이션 시작 🚀
               </button>
@@ -191,7 +212,7 @@ export default function Home() {
           )}
 
           {/* 메시지 목록 */}
-          {messages.map((msg) => (
+          {messages.map(msg => (
             <div key={msg.id} className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.sender === 'carlos' && (
                 <div className="w-8 h-8 rounded-full bg-orange-400 flex items-center justify-center text-sm mr-2 flex-shrink-0 mt-1 font-bold text-white">C</div>
@@ -201,7 +222,9 @@ export default function Home() {
                   msg.sender === 'user'
                     ? 'bg-[#07C160] text-white rounded-tr-sm'
                     : 'bg-white text-gray-800 rounded-tl-sm shadow-sm'
-                }`}>{msg.text}</div>
+                }`}>
+                  {msg.text}
+                </div>
                 <div className="text-xs text-gray-400 mt-1 px-1">{msg.time}</div>
               </div>
             </div>
@@ -214,7 +237,7 @@ export default function Home() {
               <div className="bg-white px-4 py-3 rounded-2xl rounded-tl-sm shadow-sm">
                 <div className="flex gap-1">
                   {[0, 150, 300].map(d => (
-                    <div key={d} className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: `${d}ms`}} />
+                    <div key={d} className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: `${d}ms` }} />
                   ))}
                 </div>
               </div>
@@ -230,15 +253,19 @@ export default function Home() {
           {gameState === 'playing' && !isLoading && currentStageData && (
             <div className="space-y-1.5">
               <div className="text-xs text-gray-400 text-center mb-1">답장을 선택하세요</div>
-              {(['A', 'B', 'C'] as const).map((choice) => (
-                <button key={choice} onClick={() => handleChoice(choice)}
+              {(['A', 'B', 'C'] as const).map(choice => (
+                <button
+                  key={choice}
+                  onClick={() => handleChoice(choice)}
                   className={`w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-all active:scale-95 ${
-                    choice === 'A' ? 'bg-green-50 text-green-800 border border-green-200 hover:bg-green-100' :
-                    choice === 'B' ? 'bg-red-50 text-red-800 border border-red-200 hover:bg-red-100' :
-                    'bg-yellow-50 text-yellow-800 border border-yellow-200 hover:bg-yellow-100'
+                    choice === 'A'
+                      ? 'bg-green-50 text-green-800 border border-green-200 hover:bg-green-100'
+                      : choice === 'B'
+                      ? 'bg-red-50 text-red-800 border border-red-200 hover:bg-red-100'
+                      : 'bg-yellow-50 text-yellow-800 border border-yellow-200 hover:bg-yellow-100'
                   }`}>
                   <span className="font-bold mr-1">{choice})</span>
-                  {CHOICE_LABELS[currentStage]?.[choice] || currentStageData.choices[choice]}
+                  {CHOICE_LABELS[currentStage]?.[choice]}
                 </button>
               ))}
             </div>
@@ -266,32 +293,42 @@ export default function Home() {
               <button
                 onClick={() => {
                   setGameState('free');
-                  setTimeout(() => addMessage('carlos', '감사해요! 궁금한 게 있으면 더 물어봐요 😊\n/ ¡Gracias! Si tienen más preguntas, ¡aquí estoy!'), 400);
+                  setTimeout(() => addMessage('carlos',
+                    '감사해요! 아직 궁금한 게 있으면 편하게 물어봐요 😊\n/ ¡Gracias! Si tienen más preguntas, ¡aquí estoy!'
+                  ), 400);
                 }}
                 className="w-full bg-blue-500 text-white py-2.5 rounded-xl font-bold text-sm active:scale-95 transition-transform">
                 💬 Carlos와 자유 대화하기
               </button>
               <button onClick={startGame}
-                className="w-full bg-gray-100 text-gray-700 py-2.5 rounded-xl font-bold text-sm active:scale-95 transition-transform">
+                className="w-full bg-gray-100 text-gray-600 py-2 rounded-xl text-sm font-medium active:scale-95 transition-transform">
                 🔄 처음부터 다시 시작
               </button>
             </div>
           )}
 
-          {/* 자유 대화 입력창 */}
+          {/* 자유 대화 */}
           {gameState === 'free' && (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={freeInput}
-                onChange={e => setFreeInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleFreeChat()}
-                placeholder="Carlos에게 메시지 보내기..."
-                className="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm outline-none"
-              />
-              <button onClick={handleFreeChat} disabled={isLoading}
-                className="w-10 h-10 bg-[#07C160] rounded-full flex items-center justify-center text-white disabled:opacity-50 active:scale-95 transition-transform">
-                ➤
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={freeInput}
+                  onChange={e => setFreeInput(e.target.value)}
+                  onKeyDown={e => e.key === 'Enter' && handleFreeChat()}
+                  placeholder="Carlos에게 메시지 보내기..."
+                  className="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm outline-none"
+                />
+                <button
+                  onClick={handleFreeChat}
+                  disabled={isLoading}
+                  className="w-10 h-10 bg-[#07C160] rounded-full flex items-center justify-center text-white disabled:opacity-50 active:scale-95 transition-transform">
+                  ➤
+                </button>
+              </div>
+              <button onClick={startGame}
+                className="w-full bg-gray-100 text-gray-600 py-2 rounded-xl text-xs font-medium active:scale-95 transition-transform">
+                🔄 처음부터 다시 시작
               </button>
             </div>
           )}
