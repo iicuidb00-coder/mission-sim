@@ -17,7 +17,7 @@ export default function Home() {
   const [currentStage, setCurrentStage] = useState(1);
   const [gameState, setGameState] = useState<GameState>('intro');
   const [isLoading, setIsLoading] = useState(false);
-  const [msgId, setMsgId] = useState(0);
+  const [, setMsgId] = useState(0);
   const [conversationHistory, setConversationHistory] = useState<{role: string; text: string}[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
